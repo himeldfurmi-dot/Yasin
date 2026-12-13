@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from aiogram import Router, F, Bot
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.context import FSMContext
 from .keyboards import *
@@ -76,9 +76,24 @@ def register_handlers(dp, db, owner_id):
         if await db.is_admin(m.from_user.id):
             await m.answer("Admin Panel",reply_markup=admin_menu())
 
-    @r.message(F.photo | F.document)
+    @r.message(F.photo | F.document | F.video | F.voice | F.audio)
     async def media_state(m:Message, state:FSMContext):
         cur=await state.get_state()
+        if cur in (AdminFlow.daily_videos.state, AdminFlow.top_videos.state) and m.video:
+            section = "daily" if cur == AdminFlow.daily_videos.state else "top"
+            current = len(await db.videos(section))
+            limit = 20 if section == "daily" else 50
+            if current >= limit:
+                await m.answer(f"সর্বোচ্চ {limit}টি ভিডিও নেওয়া হয়েছে। /done লিখুন।")
+                return
+            from zoneinfo import ZoneInfo
+            local_date = datetime.now(ZoneInfo("Asia/Dhaka")).date().isoformat()
+            await db.execute(
+                "INSERT INTO videos(section,file_id,caption,added_at,session_date) VALUES(?,?,?,?,?)",
+                (section, m.video.file_id, m.caption or "", datetime.now(timezone.utc).isoformat(), local_date)
+            )
+            await m.answer(f"ভিডিও যোগ হয়েছে ({current + 1})। শেষ হলে /done লিখুন।")
+            return
         if cur==UserFlow.support.state:
             admins=await db.all("SELECT user_id FROM admins")
             for (aid,) in admins:
@@ -98,7 +113,15 @@ def register_handlers(dp, db, owner_id):
             await state.set_state(UserFlow.trx)
             await m.answer("এবার Transaction ID (TRX) পাঠান।")
 
-    @r.message(F.text)
+    @r.message(Command("help"))
+    async def help_command(m: Message):
+        await m.answer("ব্যবহার শুরু করতে /start দিন। অ্যাডমিন প্যানেলের জন্য /admin ব্যবহার করুন।")
+
+    @r.message(Command("id"))
+    async def id_command(m: Message):
+        await m.answer(f"আপনার Telegram ID: {m.from_user.id}")
+
+    @r.message(F.text & ~F.text.startswith('/'))
     async def menu(m:Message, state:FSMContext):
         current=await state.get_state()
         if current:
@@ -173,19 +196,6 @@ def register_handlers(dp, db, owner_id):
                 try: await m.copy_to(uid); ok+=1; await asyncio.sleep(.04)
                 except: pass
             await state.clear(); await m.answer(f"ব্রডকাস্ট শেষ। পাঠানো হয়েছে: {ok}")
-        elif current in (AdminFlow.daily_videos.state,AdminFlow.top_videos.state):
-            section="daily" if current==AdminFlow.daily_videos.state else "top"
-            vids=await db.videos(section)
-            if m.video:
-                limit=20 if section=="daily" else 50
-                if len(vids)>=limit:
-                    await m.answer(f"সর্বোচ্চ {limit}টি ভিডিও নেওয়া হয়েছে। /done লিখুন।")
-                    return
-                await db.execute("INSERT INTO videos(section,file_id,caption,added_at,session_date) VALUES(?,?,?,?,?)",
-                    (section,m.video.file_id,m.caption or "",datetime.now(timezone.utc).isoformat(),datetime.now(timezone.utc).date().isoformat()))
-                await m.answer(f"ভিডিও যোগ হয়েছে ({len(vids)+1})। শেষ হলে /done লিখুন।")
-            else:
-                await m.answer("ভিডিও পাঠান, অথবা /done লিখুন।")
         elif current==AdminFlow.verify_text.state:
             section=(await state.get_data())["section"]
             await db.execute("UPDATE section_meta SET verify_text=? WHERE section=?",(m.text,section))
@@ -255,7 +265,9 @@ def register_handlers(dp, db, owner_id):
             await db.mark_verified(c.from_user.id,section)
             await c.message.answer("ভেরিফিকেশন সফল হয়েছে।")
             await deliver(c.message,section)
-        else: await c.answer("সব চ্যানেলে জয়েন করে আবার চেষ্টা করুন।",show_alert=True)
+        else:
+            await c.answer("সব চ্যানেলে জয়েন করে আবার চেষ্টা করুন।", show_alert=True)
+            return
         await c.answer()
 
     @r.callback_query(F.data.startswith("top:"))

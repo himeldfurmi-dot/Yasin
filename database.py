@@ -19,6 +19,10 @@ class Database:
             CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, days INTEGER, amount INTEGER, channel_link TEXT, proof_file_id TEXT, trx TEXT, status TEXT DEFAULT 'pending', created_at TEXT);
             CREATE TABLE IF NOT EXISTS scheduled_deletes(chat_id INTEGER, message_id INTEGER, delete_at TEXT, PRIMARY KEY(chat_id,message_id));
             ''')
+            # Migrate databases created by earlier ZIP versions.
+            video_columns = [row[1] for row in await (await db.execute("PRAGMA table_info(videos)")).fetchall()]
+            if "session_date" not in video_columns:
+                await db.execute("ALTER TABLE videos ADD COLUMN session_date TEXT")
             await db.execute("INSERT OR IGNORE INTO admins(user_id,is_owner) VALUES(?,1)", (owner_id,))
             defaults = {
                 "welcome": "স্বাগতম! আমাদের ভিডিও বট ব্যবহার করার জন্য ধন্যবাদ।",
@@ -71,8 +75,10 @@ class Database:
 
     async def videos(self, section):
         if section == "daily":
-            from datetime import date
-            return await self.all("SELECT file_id,caption FROM videos WHERE section=? AND session_date=? ORDER BY rowid",(section,date.today().isoformat()))
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            today = datetime.now(ZoneInfo("Asia/Dhaka")).date().isoformat()
+            return await self.all("SELECT file_id,caption FROM videos WHERE section=? AND session_date=? ORDER BY rowid",(section,today))
         return await self.all("SELECT file_id,caption FROM videos WHERE section=? ORDER BY rowid",(section,))
 
     async def version(self, section):

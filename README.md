@@ -16,7 +16,7 @@ A configurable Aiogram 3 + SQLite Telegram bot project.
 ## Setup
 1. Create a bot with BotFather.
 2. Copy `.env.example` to `.env` and fill in `BOT_TOKEN`.
-3. Keep `OWNER_ID=8350956429` unless you intentionally change the owner.
+3. Set `OWNER_ID` to your own Telegram numeric user ID. The owner account is created on first startup.
 4. Install Python 3.10+ dependencies:
    `pip install -r requirements.txt`
 5. Run:
@@ -37,5 +37,17 @@ A configurable Aiogram 3 + SQLite Telegram bot project.
 
 ## Admin commands
 - `/admin` opens the admin panel for the owner and added admins.
-- The first owner (`8350956429`) cannot be removed.
+- The first owner configured through `OWNER_ID` cannot be removed.
 - Admins can add another admin by Telegram numeric ID.
+
+
+## Railway deployment (important)
+1. Upload this project to a GitHub repository and connect the repository to Railway.
+2. In Railway -> Variables, set `BOT_TOKEN` and `OWNER_ID` to your own Telegram numeric user ID.
+3. Ensure the service Start Command is `python main.py` (also supplied in `railway.json`).
+4. Use **one replica only** because Telegram long polling should run in one process.
+5. Check Railway -> Deployments -> View Logs. On startup the log should say `Bot authenticated` and `Starting long polling`.
+6. Do not run the same bot token in another Railway service, Termux session, or local computer at the same time.
+7. If you previously deployed a webhook-based app with this token, this version clears the webhook before polling.
+
+If Railway logs show `BOT_TOKEN is missing`, add the variable. If logs show `Conflict: terminated by other getUpdates request`, stop the other running instance using the same token.
