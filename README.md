@@ -1,55 +1,41 @@
-# TRADER HIMEL Telegram Bot
+# Telegram Video Management Bot
 
-## Included workflow
-1. User sends `/start`.
-2. Bot checks membership in every channel currently configured.
-3. If the user is not a member, bot displays all Join buttons and a Verify button.
-4. After all joins are confirmed, bot sends the editable Welcome Message and Signal / Live Support buttons.
-5. Signal shows editable text and a `START SIGNAL` URL button.
-6. Live Support forwards user messages, photos, and other supported message types to all admins. An admin replies directly to the forwarded message; the bot copies that reply to the original user.
+A configurable Aiogram 3 + SQLite Telegram bot project.
 
-## Owner and admins
-- Permanent Owner ID: `8350956429`.
-- Only the Permanent Owner can add/remove managed admins.
-- Owner cannot be removed and is intentionally hidden from `/admins`.
-- Extra admins are stored in `data.json`.
-- Any admin can reply to support messages by replying to the forwarded message in the bot chat.
+## Included
+- `/start` welcome and four-button user menu.
+- Daily videos: admin can collect 1–20 videos, optionally require channel membership, configure verification text and channels.
+- Top videos: admin can collect 2–50 videos and configure channels; users unlock by **joining every configured channel OR completing 3 successful referrals**.
+- 24/7 support: user messages/media are forwarded to admins; admins reply to the forwarded message to reply to the user.
+- Add Manage: ad placement/removal package requests, payment instructions, screenshot/TRX submission, admin approve/reject.
+- Admin panel: welcome text, payment method/number, daily/top video management, statistics, admin management, broadcast, request review.
+- Ad-removal entitlement bypasses both daily/top verification until expiry.
+- When a video batch or verification-channel configuration changes, the relevant section version increments and users must verify/unlock again.
+- Bot-sent video messages are scheduled for deletion after 24 hours. If the user presses the menu again, the bot sends a fresh copy with a new 24-hour timer.
 
 ## Setup
-1. Create a bot using `@BotFather`.
-2. Copy `.env.example` to `.env`.
-3. Set `BOT_TOKEN`. `OWNER_ID` is already set to `8350956429`.
-4. Add the bot as administrator in every verification channel. The bot must be able to check membership.
-5. Install Python 3.10+ and run:
+1. Create a bot with BotFather.
+2. Copy `.env.example` to `.env` and fill in `BOT_TOKEN`.
+3. Keep `OWNER_ID=8350956429` unless you intentionally change the owner.
+4. Install Python 3.10+ dependencies:
    `pip install -r requirements.txt`
-   `python bot.py`
+5. Run:
+   `python main.py`
 
-## Admin Panel
-Send `/admin` as an admin. Menu buttons allow editing Verification Message, Welcome Message, Signal text/link, and labels. Channel management supports any number of channels.
+## Channel verification setup
+- Add the bot to each verification channel as an administrator.
+- The bot needs permission to invite/add members if you want it to approve join requests, but ordinary membership checking via `getChatMember` generally requires the bot to be an administrator.
+- Enter channel username such as `@yourchannel` or numeric chat ID such as `-1001234567890`.
+- Users must join **all** channels configured for that section.
 
-### Channel format
-In Admin Panel choose `📢 Channel Manage` then `➕ Add Channel`, or use `/addchannel`.
-Send:
-`@channelusername | https://t.me/channelusername`
+## Important limitations
+- Telegram bots cannot delete files users downloaded, saved, copied, or forwarded elsewhere. The 24-hour cleanup only deletes messages sent by this bot in the chat.
+- A bot cannot reliably verify that a person has invited three real people unless referrals are tracked through unique `/start ref_ID` deep links and the referred user starts the bot. This project counts a referral only after the referred account starts the bot and is not the referrer.
+- Payments are manually reviewed. This project does not claim to verify a bank/mobile-wallet transaction automatically.
+- For broadcast and large video batches, Telegram rate limits apply. Run on a reliable host and monitor logs.
+- Use only videos and advertisements you have rights to distribute. Configure your own legal/compliant advertising rules.
 
-For a private channel, use its numeric chat ID and invite link:
-`-1001234567890 | https://t.me/+invitecode`
-
-Remove by index using `/removechannel 1`; list using `/channels`.
-
-### Other admin commands
-- `/set_signal_text` — edit text above START SIGNAL
-- `/set_signal_url` — edit START SIGNAL destination
-- `/label_signal`
-- `/label_support`
-- `/label_start_signal`
-- `/label_join`
-- `/addadmin USER_ID` — Owner only
-- `/removeadmin USER_ID` — Owner only
-- `/admins` — Owner only; hides Owner ID
-
-## Telegram limitations
-Telegram Bot API does not provide a way to set the actual background color of ordinary inline or reply keyboard buttons. The bot can customize button text, emoji, and layout, but the Telegram client controls button colors. The button settings in this starter project therefore change labels, not actual Telegram button colors.
-
-## Hosting and persistence
-Upload the project to GitHub, but never upload `.env` or your bot token. Set environment variables in your host dashboard. `data.json` stores channel settings, messages, labels, admins, and support reply mappings. Use a host with persistent storage/disk; otherwise settings may reset on redeploy/restart.
+## Admin commands
+- `/admin` opens the admin panel for the owner and added admins.
+- The first owner (`8350956429`) cannot be removed.
+- Admins can add another admin by Telegram numeric ID.
