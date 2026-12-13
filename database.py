@@ -60,8 +60,11 @@ class Database:
         await self.execute("INSERT OR IGNORE INTO users(id,username,first_name,referrer,joined_at) VALUES(?,?,?,?,?)",
             (user.id,user.username,user.first_name,referrer,datetime.now(timezone.utc).isoformat()))
         if not old and referrer and referrer != user.id:
-            await self.execute("INSERT OR IGNORE INTO referrals(referrer,referred,created_at) VALUES(?,?,?)",
-                (referrer,user.id,datetime.now(timezone.utc).isoformat()))
+            # Count only referrals whose inviter is already a registered bot user.
+            inviter = await self.one("SELECT 1 FROM users WHERE id=?", (referrer,))
+            if inviter:
+                await self.execute("INSERT OR IGNORE INTO referrals(referrer,referred,created_at) VALUES(?,?,?)",
+                    (referrer,user.id,datetime.now(timezone.utc).isoformat()))
 
     async def is_admin(self, uid):
         return bool(await self.one("SELECT 1 FROM admins WHERE user_id=?",(uid,)))

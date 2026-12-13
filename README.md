@@ -16,8 +16,8 @@ A configurable Aiogram 3 + SQLite Telegram bot project.
 ## Setup
 1. Create a bot with BotFather.
 2. Copy `.env.example` to `.env` and fill in `BOT_TOKEN`.
-3. Set `OWNER_ID` to your own Telegram numeric user ID. The owner account is created on first startup.
-4. Install Python 3.10+ dependencies:
+3. `OWNER_ID` is preconfigured as `8350956429`. You can keep this value in Railway Variables; the owner account is created on first startup.
+4. Install Python 3.11+ dependencies:
    `pip install -r requirements.txt`
 5. Run:
    `python main.py`
@@ -43,7 +43,7 @@ A configurable Aiogram 3 + SQLite Telegram bot project.
 
 ## Railway deployment (important)
 1. Upload this project to a GitHub repository and connect the repository to Railway.
-2. In Railway -> Variables, set `BOT_TOKEN` and `OWNER_ID` to your own Telegram numeric user ID.
+2. In Railway -> Variables, set `BOT_TOKEN`. `OWNER_ID` is already set to `8350956429` in the project and can be left as-is.
 3. Ensure the service Start Command is `python main.py` (also supplied in `railway.json`).
 4. Use **one replica only** because Telegram long polling should run in one process.
 5. Check Railway -> Deployments -> View Logs. On startup the log should say `Bot authenticated` and `Starting long polling`.
@@ -51,3 +51,7 @@ A configurable Aiogram 3 + SQLite Telegram bot project.
 7. If you previously deployed a webhook-based app with this token, this version clears the webhook before polling.
 
 If Railway logs show `BOT_TOKEN is missing`, add the variable. If logs show `Conflict: terminated by other getUpdates request`, stop the other running instance using the same token.
+
+
+## Railway Python version
+No `runtime.txt` is included. Railway/Nixpacks will select a supported Python 3.11+ runtime, avoiding a hard pin to an unavailable patch release.

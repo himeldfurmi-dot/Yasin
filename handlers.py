@@ -11,13 +11,21 @@ from .scheduler import schedule_delete
 class AdminFlow(StatesGroup):
     daily_videos=State(); top_videos=State(); verify_text=State(); channel_count=State()
     channels=State(); welcome=State(); payment_type=State(); payment_number=State()
-    add_admin=State(); broadcast=State(); ad_link=State(); proof=State(); trx=State()
+    add_admin=State(); remove_admin=State(); button_names=State(); broadcast=State(); ad_link=State(); proof=State(); trx=State()
 
 class UserFlow(StatesGroup):
     support=State(); ad_link=State(); proof=State(); trx=State()
 
 def register_handlers(dp, db, owner_id):
     r=Router()
+
+    async def user_menu():
+        return main_menu(
+            await db.setting("daily_button", "To Days Video"),
+            await db.setting("top_button", "Top Video"),
+            await db.setting("support_button", "24/7 Support"),
+            await db.setting("manage_button", "Add Manage"),
+        )
 
     async def send_section(message, section):
         if await db.entitled(message.from_user.id):
@@ -69,7 +77,7 @@ def register_handlers(dp, db, owner_id):
             try: ref=int(args[1][4:])
             except: pass
         await db.add_user(m.from_user,ref)
-        await m.answer(await db.setting("welcome"),reply_markup=main_menu())
+        await m.answer(await db.setting("welcome"),reply_markup=await user_menu())
 
     @r.message(Command("admin"))
     async def admin(m:Message):
@@ -142,7 +150,7 @@ def register_handlers(dp, db, owner_id):
                 [InlineKeyboardButton(text="পিছনে",callback_data="manage:back")]])
             await m.answer("আপনি কী করতে চান?",reply_markup=kb)
         else:
-            await m.answer("মেনু থেকে একটি অপশন নির্বাচন করুন।",reply_markup=main_menu())
+            await m.answer("মেনু থেকে একটি অপশন নির্বাচন করুন।",reply_markup=await user_menu())
 
     async def handle_state(m,state,current):
         if current==UserFlow.support.state:
@@ -181,6 +189,23 @@ def register_handlers(dp, db, owner_id):
             await db.set_setting("payment_type",m.text); await state.set_state(AdminFlow.payment_number); await m.answer("এবার পেমেন্ট নম্বর পাঠান।")
         elif current==AdminFlow.payment_number.state:
             await db.set_setting("payment_number",m.text); await state.clear(); await m.answer("পেমেন্ট সেটিংস সংরক্ষিত।")
+        elif current==AdminFlow.button_names.state:
+            parts=[x.strip() for x in m.text.splitlines() if x.strip()]
+            if len(parts)!=4:
+                await m.answer("চারটি লাইনে নাম দিন: To Days Video, Top Video, 24/7 Support, Add Manage-এর নতুন নাম।")
+                return
+            for key,value in zip(("daily_button","top_button","support_button","manage_button"),parts):
+                await db.set_setting(key,value)
+            await state.clear(); await m.answer("চারটি বাটনের নাম আপডেট হয়েছে।")
+        elif current==AdminFlow.remove_admin.state:
+            try:
+                uid=int(m.text.strip())
+                if uid==owner_id or await db.is_owner(uid): raise ValueError()
+                await db.execute("DELETE FROM admins WHERE user_id=? AND is_owner=0",(uid,))
+                await m.answer("অ্যাডমিন সরানো হয়েছে (যদি ID-টি অ্যাডমিন তালিকায় থাকে)।")
+            except:
+                await m.answer("Owner ID সরানো যাবে না। সঠিক অ্যাডমিন Telegram ID দিন।")
+            await state.clear()
         elif current==AdminFlow.add_admin.state:
             try:
                 uid=int(m.text.strip())
@@ -219,7 +244,8 @@ def register_handlers(dp, db, owner_id):
                 member=await m.bot.get_chat_member(chat.id,me.id)
                 if member.status!="administrator":
                     await m.answer("এই চ্যানেলে বটকে Admin করুন, তারপর আবার পাঠান।"); return
-                added.append(str(chat.id)); await state.update_data(added=added)
+                channel_ref = f"@{chat.username}" if getattr(chat, "username", None) else str(chat.id)
+                added.append(channel_ref); await state.update_data(added=added)
                 if len(added)>=data["count"]:
                     await finalize_section(m,db,state,data["section"])
                 else:
@@ -273,7 +299,7 @@ def register_handlers(dp, db, owner_id):
     @r.callback_query(F.data.startswith("top:"))
     async def top_choice(c:CallbackQuery):
         action=c.data.split(":")[1]
-        if action=="back": await c.message.answer("মূল মেনু",reply_markup=main_menu())
+        if action=="back": await c.message.answer("মূল মেনু",reply_markup=await user_menu())
         elif action=="ref":
             count=await db.referral_count(c.from_user.id)
             me=await c.bot.get_me()
@@ -282,8 +308,10 @@ def register_handlers(dp, db, owner_id):
                 await db.mark_verified(c.from_user.id,"top"); await deliver(c.message,"top")
         elif action=="channels":
             chans=await db.channels("top")
-            if not chans: await deliver(c.message,"top")
-            else: await c.message.answer((await db.version("top"))[1] or "সব চ্যানেলে জয়েন করুন।",reply_markup=verify_keyboard(chans,"top"))
+            if not chans:
+                await c.message.answer("এখনো কোনো Top Video verification channel সেট করা হয়নি। ৩টি সফল referral সম্পন্ন করুন।")
+            else:
+                await c.message.answer((await db.version("top"))[1] or "সব চ্যানেলে জয়েন করুন।",reply_markup=verify_keyboard(chans,"top"))
         await c.answer()
 
     @r.message(F.reply_to_message)
@@ -300,7 +328,7 @@ def register_handlers(dp, db, owner_id):
     async def admin_actions(c:CallbackQuery,state:FSMContext):
         if not await db.is_admin(c.from_user.id): await c.answer("অনুমতি নেই",show_alert=True); return
         action=c.data.split(":")[1]
-        if action=="back": await c.message.answer("মূল মেনু",reply_markup=main_menu())
+        if action=="back": await c.message.answer("মূল মেনু",reply_markup=await user_menu())
         elif action=="welcome":
             await state.set_state(AdminFlow.welcome); await c.message.answer("নতুন স্বাগতম মেসেজ পাঠান।")
         elif action=="payment":
@@ -315,7 +343,13 @@ def register_handlers(dp, db, owner_id):
             u=await db.one("SELECT COUNT(*) FROM users"); a=await db.one("SELECT COUNT(*) FROM admins")
             await c.message.answer(f"মোট ব্যবহারকারী: {u[0]}\nমোট অ্যাডমিন: {a[0]}")
         elif action=="admins":
+            await c.message.answer("নতুন অ্যাডমিন যোগ করতে Add Admin, সরাতে Remove Admin বেছে নিন।",reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Add Admin",callback_data="a:add_admin")],[InlineKeyboardButton(text="Remove Admin",callback_data="a:remove_admin")]]))
+        elif action=="add_admin":
             await state.set_state(AdminFlow.add_admin); await c.message.answer("নতুন অ্যাডমিনের Telegram numeric ID পাঠান।")
+        elif action=="remove_admin":
+            await state.set_state(AdminFlow.remove_admin); await c.message.answer("যে অ্যাডমিনকে সরাতে চান তার Telegram numeric ID পাঠান। Owner সরানো যাবে না।")
+        elif action=="buttons":
+            await state.set_state(AdminFlow.button_names); await c.message.answer("চারটি নতুন বাটনের নাম আলাদা লাইনে পাঠান: To Days Video, Top Video, 24/7 Support, Add Manage।")
         elif action=="broadcast":
             await state.set_state(AdminFlow.broadcast); await c.message.answer("যে মেসেজ/ছবি/ভিডিও ব্রডকাস্ট করবেন সেটি পাঠান।")
         elif action=="requests":
@@ -331,7 +365,7 @@ def register_handlers(dp, db, owner_id):
         action=c.data.split(":")[1]
         if action=="ad": await c.message.answer("বিজ্ঞাপনের প্যাকেজ নির্বাচন করুন।",reply_markup=package_keyboard("ad"))
         elif action=="remove": await c.message.answer("বিজ্ঞাপন সরানোর প্যাকেজ নির্বাচন করুন।",reply_markup=package_keyboard("remove"))
-        elif action=="back": await c.message.answer("মূল মেনু",reply_markup=main_menu())
+        elif action=="back": await c.message.answer("মূল মেনু",reply_markup=await user_menu())
         await c.answer()
 
     @r.callback_query(F.data.startswith("ad:") | F.data.startswith("remove:"))

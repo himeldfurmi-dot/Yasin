@@ -1,9 +1,9 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
-def main_menu():
+def main_menu(daily="To Days Video", top="Top Video", support="24/7 Support", manage="Add Manage"):
     return ReplyKeyboardMarkup(keyboard=[
-        [KeyboardButton(text="To Days Video"), KeyboardButton(text="Top Video")],
-        [KeyboardButton(text="24/7 Support"), KeyboardButton(text="Add Manage")],
+        [KeyboardButton(text=daily), KeyboardButton(text=top)],
+        [KeyboardButton(text=support), KeyboardButton(text=manage)],
     ], resize_keyboard=True)
 
 def admin_menu():

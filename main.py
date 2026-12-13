@@ -24,9 +24,9 @@ async def main():
     if not token or token == "PASTE_YOUR_BOT_TOKEN_HERE":
         raise RuntimeError("BOT_TOKEN is missing. Add it in Railway Variables or .env.")
 
-    owner_raw = os.getenv("OWNER_ID", "").strip()
+    owner_raw = os.getenv("OWNER_ID", "8350956429").strip()
     if not owner_raw.isdigit():
-        raise RuntimeError("OWNER_ID is missing. Set your own Telegram numeric user ID in Railway Variables.")
+        raise RuntimeError("OWNER_ID must be a numeric Telegram user ID. Check Railway Variables.")
     owner_id = int(owner_raw)
     database_path = os.getenv("DATABASE_PATH", "bot.sqlite3")
     db = Database(database_path)
